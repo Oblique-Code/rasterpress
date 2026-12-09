@@ -2,11 +2,13 @@ import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Archive,
+  ArrowRight,
   Asterisk,
   FileText,
   FileUp,
   Loader2,
   Plus,
+  Presentation,
   ShieldCheck,
   SlidersHorizontal,
   TriangleAlert,
@@ -29,10 +31,13 @@ const CHIPS = [
   { label: "PNG", className: "right-[-18px] top-[18%] rotate-[7deg]", dur: 6.5 },
   { label: "WEBP", className: "left-[-34px] bottom-[8%] rotate-[5deg]", dur: 7 },
   { label: "216 DPI", className: "right-[-8px] bottom-[-22px] rotate-[-6deg]", dur: 5.6 },
+  { label: "PPTX → PDF", className: "left-[6%] top-[-46px] rotate-[3deg]", dur: 6.1 },
 ];
 
 const TICKER = [
   "PDF TO JPG",
+  "PPTX TO PDF",
+  "PPT TO PDF",
   "PDF TO PNG",
   "PDF TO WEBP",
   "NO UPLOAD",
@@ -47,8 +52,8 @@ const STEPS = [
   {
     n: "01",
     icon: FileUp,
-    title: "Drop your PDF",
-    text: "Any document, any page count. It's parsed locally — nothing is ever uploaded to a server.",
+    title: "Drop a PDF or a deck",
+    text: "Any document, any page count, .pptx or legacy .ppt too. It's parsed locally — nothing is uploaded.",
   },
   {
     n: "02",
@@ -86,6 +91,10 @@ const FAQ = [
     a: "You can render pages at 1× (72 DPI), 1.5× (108 DPI), 2× (144 DPI) or 3× (216 DPI). A standard A4 or Letter page at 3× becomes a sharp, print-ready image of roughly 2550 × 3300 pixels. You can also fine-tune JPG/WebP compression with an adjustable quality slider.",
   },
   {
+    q: "Can I convert a PowerPoint file (PPTX or PPT) to PDF?",
+    a: "Yes. Drop a .pptx (PowerPoint 2007+) or a legacy .ppt (97–2003) file and the deck is read inside your browser — masters, layouts, theme colours, autofit text, tables and pictures included — then pressed into a real PDF with one page per slide at the deck's own physical size. You choose the resolution (up to 216 DPI), JPEG or PNG page encoding, and whether pages match the slide or fit A4 / US Letter. Anything that can't be drawn in a browser (charts, SmartArt, embedded video) is reported instead of silently dropped.",
+  },
+  {
     q: "Can I download all converted pages as a ZIP?",
     a: "Yes. After converting, click the ZIP export button to download all pages as a single archive in one click. You can also select or exclude individual pages before converting.",
   },
@@ -102,9 +111,10 @@ interface HeroProps {
   error: string | null;
   onFile: (file: File) => void;
   onClearError: () => void;
+  onSlides: () => void;
 }
 
-export default function Hero({ loading, error, onFile, onClearError }: HeroProps) {
+export default function Hero({ loading, error, onFile, onClearError, onSlides }: HeroProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
@@ -117,7 +127,9 @@ export default function Hero({ loading, error, onFile, onClearError }: HeroProps
   return (
     <div>
       {/* ------------------------------------------------ hero */}
-      <section className="relative mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-center px-4 pb-16 pt-28 sm:px-6 lg:pt-32">
+      <section
+        id="convert"
+        className="relative mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-center px-4 pb-16 pt-28 sm:px-6 lg:pt-32">
         {/* giant watermark */}
         <div
           aria-hidden
@@ -138,7 +150,7 @@ export default function Hero({ loading, error, onFile, onClearError }: HeroProps
               className="mb-6 flex items-center gap-3 font-mono text-[11px] tracking-[0.3em] text-ink2"
             >
               <span className="inline-block size-1.5 rounded-full bg-accent" />
-              FREE UNLIMITED PDF → IMAGE CONVERTER
+              FREE UNLIMITED PDF → IMAGE · PPTX/PPT → PDF
             </motion.p>
 
             <motion.h1
@@ -187,6 +199,30 @@ export default function Hero({ loading, error, onFile, onClearError }: HeroProps
                 <Archive size={15} className="text-accent" />
                 ONE-CLICK ZIP
               </span>
+            </motion.div>
+
+            <motion.div
+              variants={fadeUp}
+              initial="hidden"
+              animate="show"
+              custom={4}
+              className="mt-8 flex flex-wrap items-center gap-3"
+            >
+              <button
+                onClick={onSlides}
+                className="group flex items-center gap-2.5 rounded-full border border-ink/15 bg-cream px-5 py-3 text-[14px] font-semibold tracking-tight transition-all hover:border-ink/40 hover:shadow-[0_16px_30px_-20px_rgba(27,24,19,0.6)]"
+              >
+                <Presentation size={16} className="text-accent" />
+                PowerPoint → PDF press
+                <ArrowRight
+                  size={15}
+                  className="transition-transform group-hover:translate-x-1"
+                />
+              </button>
+              <p className="max-w-[16rem] text-[12.5px] leading-snug text-stone">
+                .pptx and legacy .ppt are parsed in the tab too — one PDF page per
+                slide, at the deck's own size.
+              </p>
             </motion.div>
           </div>
 
@@ -252,7 +288,7 @@ export default function Hero({ loading, error, onFile, onClearError }: HeroProps
                 <input
                   ref={inputRef}
                   type="file"
-                  accept="application/pdf,.pdf"
+                  accept=".pdf,.pptx,.ppt,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint"
                   className="hidden"
                   onChange={(e) => {
                     pick(e.target.files);
@@ -293,7 +329,7 @@ export default function Hero({ loading, error, onFile, onClearError }: HeroProps
                     </div>
                     <p className="flex items-center gap-2 font-mono text-[10.5px] tracking-[0.2em] text-stone">
                       <FileText size={13} />
-                      .PDF · UP TO 100+ PAGES
+                      .PDF · .PPTX · .PPT · NO PAGE LIMITS
                     </p>
                   </>
                 )}
@@ -340,7 +376,7 @@ export default function Hero({ loading, error, onFile, onClearError }: HeroProps
       </div>
 
       {/* ------------------------------------------------ steps */}
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-28">
+      <section id="how" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-28">
         <div className="grid gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-3">
           {STEPS.map((s, i) => (
             <motion.div

@@ -1,8 +1,11 @@
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, FileText, ShieldCheck } from "lucide-react";
-import Nav from "./components/Nav";
+import Nav, { type Tool } from "./components/Nav";
 import Hero from "./components/Hero";
+
+// Lazy-load the slide press — it drags in the OOXML / OLE2 readers and pdf-lib
+const SlidesTool = lazy(() => import("./components/SlidesTool"));
 
 // Lazy-load workspace components — only needed after a PDF is loaded
 const Controls = lazy(() => import("./components/Controls"));
@@ -30,6 +33,9 @@ import {
 const MAX_THUMB_CONCURRENCY = 3;
 
 export default function App() {
+  const [tool, setTool] = useState<Tool>("pdf");
+  const [pptFile, setPptFile] = useState<File | null>(null);
+
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -116,10 +122,30 @@ export default function App() {
   const handleFile = useCallback(
     async (file: File) => {
       setError(null);
+
+      // a dropped presentation belongs to the other press
+      const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+      const isZip = head[0] === 0x50 && head[1] === 0x4b;
+      const isOle = head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
+      if (isOle || /\.ppt$/i.test(file.name)) {
+        setPptFile(file);
+        setTool("slides");
+        return;
+      }
+      if (isZip && /\.pptx$/i.test(file.name)) {
+        setPptFile(file);
+        setTool("slides");
+        return;
+      }
+
       const okType =
         file.type === "application/pdf" || /\.pdf$/i.test(file.name);
       if (!okType) {
-        setError("That doesn't look like a PDF. Drop a .pdf file to press it.");
+        setError(
+          isZip
+            ? "That zip isn't a PowerPoint deck — drop a .pdf, .pptx or .ppt file to press it."
+            : "That doesn't look like a PDF. Drop a .pdf file to press it.",
+        );
         return;
       }
 
@@ -307,15 +333,39 @@ export default function App() {
 
   const inWorkspace = phase === "ready" || phase === "converting" || phase === "done";
 
+  /** nav links that leave the workspace: drop the current document first */
+  const exitWorkspace = useCallback(() => {
+    if (tool === "slides") setPptFile(null);
+    else reset();
+  }, [tool, reset]);
+
   /* ------------------------------------------------ render */
 
   return (
     <div className="min-h-screen">
       <div className="grain" aria-hidden />
-      <Nav />
+      <Nav tool={tool} onTool={setTool} busy={tool === "slides" ? pptFile !== null : inWorkspace} onExit={exitWorkspace} />
 
       <AnimatePresence mode="wait">
-        {!inWorkspace ? (
+        {tool === "slides" ? (
+          <motion.div
+            key="slides"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -24 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <Suspense
+              fallback={
+                <div className="grid min-h-[60vh] place-items-center font-mono text-[11px] tracking-[0.26em] text-stone">
+                  LOADING THE SLIDE PRESS…
+                </div>
+              }
+            >
+              <SlidesTool file={pptFile} onPick={setPptFile} onClose={() => setTool("pdf")} />
+            </Suspense>
+          </motion.div>
+        ) : !inWorkspace ? (
           <motion.div
             key="landing"
             exit={{ opacity: 0, y: -30, transition: { duration: 0.45 } }}
@@ -325,6 +375,7 @@ export default function App() {
               error={error}
               onFile={handleFile}
               onClearError={() => setError(null)}
+              onSlides={() => setTool("slides")}
             />
           </motion.div>
         ) : (

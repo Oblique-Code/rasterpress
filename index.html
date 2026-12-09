@@ -7,10 +7,10 @@
 
     <!-- Primary SEO -->
     <!-- Title: 58 chars — front-loaded keyword, clear value prop -->
-    <title>PDF to JPG, PNG & WebP — Free, No Upload | Rasterpress</title>
+    <title>PDF to JPG, PNG & WebP, PPTX to PDF — Free, No Upload | Rasterpress</title>
     <meta name="title" content="PDF to JPG, PNG & WebP — Free, No Upload | Rasterpress" />
     <!-- Description: 154 chars — hits intent, privacy USP, formats, CTA -->
-    <meta name="description" content="Convert PDF to JPG, PNG or WebP free — no uploads, no sign-up, no watermarks, no page limits. Files stay in your browser. Up to 216 DPI & one-click ZIP." />
+    <meta name="description" content="Convert PDF to JPG, PNG or WebP and PowerPoint (PPTX, PPT) to PDF free — no uploads, no sign-up, no watermarks, no page limits. Everything runs in your browser, up to 216 DPI with one-click ZIP export." />
     <!-- Keywords: transactional + privacy-intent + format-specific long-tails -->
     <meta name="keywords" content="pdf to jpg, pdf to png, pdf to webp, pdf to image, convert pdf to jpg free, convert pdf to png free, convert pdf to webp free, pdf to image converter online free, pdf to jpg no upload, pdf to image no server, client side pdf converter, browser only pdf to image, secure pdf to image, pdf to jpg without uploading, pdf to jpeg, free pdf to image converter, pdf to image converter unlimited, batch pdf to image, pdf to images zip, high resolution pdf to image, 216 dpi pdf to jpg, pdf to jpg no watermark, pdf to png no watermark, convert pdf pages to images online, pdf rasterizer" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -34,8 +34,8 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Rasterpress" />
     <meta property="og:url" content="https://rasterpress.vercel.app/" />
-    <meta property="og:title" content="PDF to JPG, PNG & WebP — Free, No Upload | Rasterpress" />
-    <meta property="og:description" content="Convert unlimited PDF pages to JPG, PNG or WebP free. Files never leave your browser — no uploads, no sign-up, no watermarks. Up to 216 DPI + ZIP export." />
+    <meta property="og:title" content="PDF to JPG, PNG & WebP, PPTX to PDF — Free, No Upload | Rasterpress" />
+    <meta property="og:description" content="Convert unlimited PDF pages to JPG, PNG or WebP, and PPTX/PPT decks to PDF, free. Files never leave your browser — no uploads, no sign-up, no watermarks. Up to 216 DPI + ZIP export." />
     <meta property="og:image" content="og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -46,8 +46,8 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@nurulanam" />
     <meta name="twitter:creator" content="@nurulanam" />
-    <meta name="twitter:title" content="PDF to JPG, PNG & WebP — Free, No Upload | Rasterpress" />
-    <meta name="twitter:description" content="Convert unlimited PDF pages to JPG, PNG or WebP free. Files never leave your browser — no uploads, no sign-up, no watermarks. Up to 216 DPI + ZIP export." />
+    <meta name="twitter:title" content="PDF to JPG, PNG & WebP, PPTX to PDF — Free, No Upload | Rasterpress" />
+    <meta name="twitter:description" content="Convert unlimited PDF pages to JPG, PNG or WebP, and PPTX/PPT decks to PDF, free. Files never leave your browser — no uploads, no sign-up, no watermarks. Up to 216 DPI + ZIP export." />
     <meta name="twitter:image" content="og-image.jpg" />
     <meta name="twitter:image:alt" content="Rasterpress — Free PDF to JPG, PNG and WebP converter with no uploads" />
 
@@ -87,14 +87,17 @@
         "PDF to PNG Converter",
         "PDF to WebP Converter",
         "Free PDF to Image Converter",
-        "PDF to Image No Upload"
+        "PDF to Image No Upload",
+        "PPTX to PDF Converter",
+        "PPT to PDF Converter",
+        "PowerPoint to PDF No Upload"
       ],
       "url": "https://rasterpress.vercel.app/",
       "applicationCategory": "UtilitiesApplication",
       "applicationSubCategory": "PDF Converter",
       "operatingSystem": "Any — runs in a web browser",
       "browserRequirements": "Requires a modern web browser with Canvas API support (Chrome, Firefox, Safari, Edge)",
-      "description": "Rasterpress is a free, unlimited, client-side PDF to image converter. Convert any PDF page to JPG, PNG or WebP at up to 216 DPI directly in your browser — files never leave your device. No uploads, no sign-up, no watermarks, no page limits, one-click ZIP export.",
+      "description": "Rasterpress is a free, unlimited, client-side converter. Turn any PDF page into JPG, PNG or WebP at up to 216 DPI, and turn PowerPoint decks (PPTX and legacy PPT) into PDF — all of it parsed directly in your browser, so files never leave your device. No uploads, no sign-up, no watermarks, no page limits, one-click ZIP export.",
       "inLanguage": "en",
       "isAccessibleForFree": true,
       "offers": {
@@ -114,6 +117,8 @@
         "Batch conversion — process an entire PDF in one click",
         "One-click ZIP export — download all pages as a single archive",
         "Per-page selection — include or exclude any pages before converting",
+        "Convert PowerPoint (PPTX and legacy PPT) to PDF, parsed in the browser",
+        "PDF pages keep the deck's own physical slide size, or fit the deck to A4 / US Letter",
         "No sign-up, no watermarks, no branding added to output"
       ],
       "screenshot": "og-image.jpg",
@@ -191,6 +196,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "You can render pages at 1× (72 DPI), 1.5× (108 DPI), 2× (144 DPI), or 3× (216 DPI). A standard A4 or US Letter page at 3× produces a sharp, print-ready image of roughly 2550 × 3300 pixels. You can also fine-tune the JPG/WebP compression quality with an adjustable slider."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I convert a PowerPoint file to PDF without uploading it?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Switch to the Slides to PDF tool and drop in a .pptx file — or a legacy .ppt from PowerPoint 97-2003. Rasterpress reads the OOXML package or the OLE compound file in your browser, renders every slide onto a canvas and writes the PDF with pdf-lib. Nothing is uploaded and there is no page limit; each PDF page keeps the slide's own physical size, or you can fit the deck to A4 or US Letter."
           }
         },
         {

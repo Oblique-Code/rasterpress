@@ -6,27 +6,36 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "render:ppt": "tsx scripts/render-ppt.ts",
+    "smoke:ui": "vite-node scripts/smoke-dom.ts"
   },
   "dependencies": {
     "clsx": "2.1.1",
     "framer-motion": "^14.1.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.55.0",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.6.205",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "tailwind-merge": "3.4.0"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@tailwindcss/vite": "4.1.17",
     "@types/node": "22.19.17",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
+    "@xmldom/xmldom": "^0.9.12",
+    "jsdom": "^31.0.1",
     "tailwindcss": "4.1.17",
+    "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "vite": "7.3.2",
+    "vite-node": "^6.0.0",
     "vite-plugin-singlefile": "2.3.0"
   }
 }
