@@ -41,3 +41,12 @@ Thumbs.db
 
 # TypeScript
 *.tsbuildinfo
+
+# local render/probe output (npm run render:ppt)
+.ppt-check/
+
+# Third-party slide corpora (POI test data) are kept locally, not in git.
+# Only the two small fixtures the smoke test needs are tracked.
+test-fixtures/*
+!test-fixtures/sample.pptx
+!test-fixtures/with_textbox.ppt

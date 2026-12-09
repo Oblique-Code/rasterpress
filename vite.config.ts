@@ -9,6 +9,9 @@ const __dirname = path.dirname(__filename);
 
 // https://vite.dev/config/
 export default defineConfig({
+  // the sandbox serves the app through a proxied *.e2b.app host
+  server: { host: true, allowedHosts: true },
+  preview: { host: true, port: 4173, allowedHosts: true },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -23,8 +26,9 @@ export default defineConfig({
         manualChunks(id) {
           // pdfjs core — largest chunk, split so it can be cached independently
           if (id.includes("pdfjs-dist")) return "vendor-pdfjs";
-          // jszip — only needed after conversion
+          // jszip + pdf-lib — only needed by the presentation press
           if (id.includes("jszip")) return "vendor-jszip";
+          if (id.includes("pdf-lib")) return "vendor-pdf-lib";
           // framer-motion — animation library, not needed for first paint
           if (id.includes("framer-motion")) return "vendor-framer";
           // react + react-dom
