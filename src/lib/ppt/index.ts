@@ -6,6 +6,8 @@
  */
 export type { PptDeck, PptSlide, Shape } from "./types";
 export type { ImageMap } from "./draw";
+export { deckToImages, renderDeckImage, zipDeckImages, type DeckImageFile, type DeckImageOptions } from "./deckimages";
+export { deckToText, textExtension, defaultTextOptions, type TextOptions } from "./decktext";
 export {
   PAGE_SIZES,
   containerOf,

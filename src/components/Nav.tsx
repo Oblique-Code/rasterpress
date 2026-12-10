@@ -1,10 +1,27 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { FileImage, Images, Menu, ShieldCheck, X } from "lucide-react";
+import {
+  FileImage,
+  Grid3x3,
+  Images,
+  Menu,
+  Presentation,
+  ShieldCheck,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { TOOLS, TOOL_ORDER, type Tool } from "../lib/tools";
 
-export type Tool = "pdf" | "slides";
+export type { Tool };
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+
+const ICONS: Record<Tool, LucideIcon> = {
+  pdf: FileImage,
+  slides: Presentation,
+  images: Images,
+  pdfkit: Grid3x3,
+};
 
 interface NavProps {
   tool: Tool;
@@ -19,11 +36,18 @@ interface Item {
   label: string;
   href?: string;
   tool?: Tool;
+  hint?: string;
 }
 
-const ITEMS: Item[] = [
-  { id: "pdf", label: "PDF → Images", tool: "pdf", href: "#convert" },
-  { id: "slides", label: "Slides → PDF", tool: "slides", href: "#convert" },
+const TOOL_ITEMS: Item[] = TOOL_ORDER.map((id) => ({
+  id,
+  tool: id,
+  label: TOOLS[id].tab,
+  hint: TOOLS[id].blurb,
+  href: "#convert",
+}));
+
+const ANCHORS: Item[] = [
   { id: "how", label: "How it works", href: "#how" },
   { id: "faq", label: "FAQ", href: "#faq" },
 ];
@@ -59,7 +83,7 @@ export default function Nav({ tool, onTool, busy, onExit }: NavProps) {
     // an anchor that only exists on the landing page needs the workspace gone first
     const missing = item.href ? !document.querySelector(item.href) : false;
     if (leave || missing) {
-      if (tool !== "pdf" && !item.tool) onTool("pdf");
+      if (!item.tool) onTool("pdf");
       if (busy) onExit();
       window.setTimeout(run, 90);
       return;
@@ -67,6 +91,9 @@ export default function Nav({ tool, onTool, busy, onExit }: NavProps) {
     // plain tool switches keep the other document loaded
     run();
   };
+
+  const activeMeta = TOOLS[tool];
+  const StartIcon = ICONS[tool];
 
   return (
     <header
@@ -90,15 +117,17 @@ export default function Nav({ tool, onTool, busy, onExit }: NavProps) {
           </div>
         </button>
 
-        {/* ---------------- desktop links ---------------- */}
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
-          {ITEMS.map((item) => {
-            const active = item.tool ? item.tool === tool : false;
+        {/* ---------------- desktop tools ---------------- */}
+        <nav className="hidden items-center gap-1 xl:flex" aria-label="Converters">
+          {TOOL_ITEMS.map((item) => {
+            const Icon = ICONS[item.tool as Tool];
+            const active = item.tool === tool;
             return (
               <button
                 key={item.id}
                 onClick={() => goto(item)}
-                className={`relative rounded-full px-3.5 py-2 text-[13.5px] font-medium tracking-tight transition-colors ${
+                title={item.hint}
+                className={`relative flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-medium tracking-tight transition-colors ${
                   active ? "text-ink" : "text-ink2 hover:text-ink"
                 }`}
               >
@@ -109,19 +138,42 @@ export default function Nav({ tool, onTool, busy, onExit }: NavProps) {
                     className="absolute inset-0 rounded-full border border-line bg-cream"
                   />
                 )}
+                <Icon size={14} className={active ? "text-accent relative" : "relative text-stone"} />
                 <span className="relative">{item.label}</span>
               </button>
             );
           })}
         </nav>
 
+        {/* ---------------- md: one trigger + anchors ---------------- */}
+        <div className="hidden items-center gap-1 lg:flex xl:hidden" aria-label="Converters">
+          <button
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="flex items-center gap-2 rounded-full border border-line bg-cream px-3.5 py-2 text-[13px] font-medium tracking-tight text-ink"
+          >
+            <Grid3x3 size={14} className="text-accent" />
+            {activeMeta.tab}
+            <span className="font-mono text-[10px] text-stone">▾</span>
+          </button>
+          {ANCHORS.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => goto(item)}
+              className="rounded-full px-3 py-2 text-[13px] font-medium tracking-tight text-ink2 transition-colors hover:text-ink"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
         <div className="hidden items-center gap-3 lg:flex">
           <div className="h-4 w-px bg-line" />
           <button
-            onClick={() => goto({ id: "slides", label: "", tool: "slides", href: "#convert" }, true)}
+            onClick={() => goto({ id: "start", label: "", tool, href: "#convert" }, true)}
             className="flex items-center gap-2 rounded-full bg-ink px-4 py-2 font-mono text-[10.5px] font-semibold tracking-[0.16em] text-paper transition-transform hover:-translate-y-0.5"
           >
-            {tool === "slides" ? <Images size={13} className="text-accent" /> : <FileImage size={13} className="text-accent" />}
+            <StartIcon size={13} className="text-accent" />
             START A PRESS
           </button>
           <span className="flex items-center gap-1.5 rounded-full border border-line bg-cream px-3 py-1.5 font-mono text-[9.5px] tracking-[0.14em] text-ink2">
@@ -163,22 +215,38 @@ export default function Nav({ tool, onTool, busy, onExit }: NavProps) {
             aria-label="Mobile"
           >
             <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-3 sm:px-6">
-              {ITEMS.map((item) => {
-                const active = item.tool ? item.tool === tool : false;
+              <p className="px-3.5 pb-1 font-mono text-[9.5px] tracking-[0.22em] text-stone">CONVERTERS</p>
+              {TOOL_ITEMS.map((item) => {
+                const Icon = ICONS[item.tool as Tool];
+                const active = item.tool === tool;
                 return (
                   <button
                     key={item.id}
                     onClick={() => goto(item)}
-                    className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left text-[15px] font-medium tracking-tight transition-colors ${
+                    className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-left transition-colors ${
                       active ? "bg-ink text-paper" : "text-ink2 hover:bg-paper"
                     }`}
                   >
-                    {item.label}
-                    {item.tool === "pdf" && <FileImage size={15} className={active ? "text-accent" : "text-stone"} />}
-                    {item.tool === "slides" && <Images size={15} className={active ? "text-accent" : "text-stone"} />}
+                    <span>
+                      <span className="block text-[15px] font-medium tracking-tight">{item.label}</span>
+                      <span className={`mt-0.5 block text-[12px] ${active ? "text-paper/70" : "text-stone"}`}>
+                        {item.hint}
+                      </span>
+                    </span>
+                    <Icon size={16} className={active ? "text-accent" : "text-stone"} />
                   </button>
                 );
               })}
+              <span className="my-1 h-px bg-line" />
+              {ANCHORS.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => goto(item)}
+                  className="rounded-xl px-3.5 py-2.5 text-left text-[15px] font-medium tracking-tight text-ink2 transition-colors hover:bg-paper"
+                >
+                  {item.label}
+                </button>
+              ))}
               <p className="mt-2 flex items-center gap-2 px-3.5 font-mono text-[9.5px] tracking-[0.16em] text-stone">
                 <ShieldCheck size={12} className="text-accent" />
                 NOTHING IS EVER UPLOADED

@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "render:ppt": "tsx scripts/render-ppt.ts",
-    "smoke:ui": "vite-node scripts/smoke-dom.ts"
+    "smoke:ui": "vite-node scripts/smoke-dom.ts",
+    "check:tools": "vite-node scripts/tierA-check.ts"
   },
   "dependencies": {
     "clsx": "2.1.1",

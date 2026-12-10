@@ -1,11 +1,14 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, FileText, ShieldCheck } from "lucide-react";
 import Nav, { type Tool } from "./components/Nav";
 import Hero from "./components/Hero";
+import { applyToolMeta, sniffKind, toolFromLocation, writeToolToUrl } from "./lib/tools";
 
-// Lazy-load the slide press — it drags in the OOXML / OLE2 readers and pdf-lib
+// Lazy-load the presses — each drags in its own parser and pdf-lib
 const SlidesTool = lazy(() => import("./components/SlidesTool"));
+const ImagesTool = lazy(() => import("./components/ImagesTool"));
+const PdfKitTool = lazy(() => import("./components/PdfKitTool"));
 
 // Lazy-load workspace components — only needed after a PDF is loaded
 const Controls = lazy(() => import("./components/Controls"));
@@ -33,8 +36,18 @@ import {
 const MAX_THUMB_CONCURRENCY = 3;
 
 export default function App() {
-  const [tool, setTool] = useState<Tool>("pdf");
+  const [tool, setTool] = useState<Tool>(() =>
+    typeof window === "undefined" ? "pdf" : toolFromLocation(window.location.search),
+  );
   const [pptFile, setPptFile] = useState<File | null>(null);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [kitFiles, setKitFiles] = useState<File[]>([]);
+
+  // every press is addressable (?tool=images) and owns its document title
+  useEffect(() => {
+    writeToolToUrl(tool);
+    applyToolMeta(tool);
+  }, [tool]);
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -123,29 +136,37 @@ export default function App() {
     async (file: File) => {
       setError(null);
 
-      // a dropped presentation belongs to the other press
-      const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-      const isZip = head[0] === 0x50 && head[1] === 0x4b;
-      const isOle = head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
-      if (isOle || /\.ppt$/i.test(file.name)) {
+      // files route themselves to the press that can read them
+      const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+      const kind = sniffKind(head, file.name);
+      if (kind === "image") {
+        setImageFiles((prev) => [...prev, file]);
+        setTool("images");
+        return;
+      }
+      if (kind === "ole" || /\.ppt$/i.test(file.name)) {
         setPptFile(file);
         setTool("slides");
         return;
       }
-      if (isZip && /\.pptx$/i.test(file.name)) {
+      if (kind === "zip" && /\.pptx$/i.test(file.name)) {
         setPptFile(file);
         setTool("slides");
         return;
       }
 
-      const okType =
-        file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      const isZip = kind === "zip";
+      const okType = file.type === "application/pdf" || /\.pdf$/i.test(file.name) || kind === "pdf";
       if (!okType) {
         setError(
           isZip
-            ? "That zip isn't a PowerPoint deck — drop a .pdf, .pptx or .ppt file to press it."
-            : "That doesn't look like a PDF. Drop a .pdf file to press it.",
+            ? "That zip isn't a PowerPoint deck — drop a .pdf, .pptx, .ppt or image file to press it."
+            : "That doesn't look like a PDF. Drop a .pdf, a deck or an image to press it.",
         );
+        return;
+      }
+      if (tool === "pdfkit") {
+        setKitFiles((prev) => [...prev, file]);
         return;
       }
 
@@ -336,20 +357,25 @@ export default function App() {
   /** nav links that leave the workspace: drop the current document first */
   const exitWorkspace = useCallback(() => {
     if (tool === "slides") setPptFile(null);
+    else if (tool === "images") setImageFiles([]);
+    else if (tool === "pdfkit") setKitFiles([]);
     else reset();
   }, [tool, reset]);
+
+  const toolBusy =
+    tool === "slides" ? pptFile !== null : tool === "images" ? imageFiles.length > 0 : tool === "pdfkit" ? kitFiles.length > 0 : inWorkspace;
 
   /* ------------------------------------------------ render */
 
   return (
     <div className="min-h-screen">
       <div className="grain" aria-hidden />
-      <Nav tool={tool} onTool={setTool} busy={tool === "slides" ? pptFile !== null : inWorkspace} onExit={exitWorkspace} />
+      <Nav tool={tool} onTool={setTool} busy={toolBusy} onExit={exitWorkspace} />
 
       <AnimatePresence mode="wait">
-        {tool === "slides" ? (
+        {tool !== "pdf" ? (
           <motion.div
-            key="slides"
+            key={tool}
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -24 }}
@@ -358,11 +384,19 @@ export default function App() {
             <Suspense
               fallback={
                 <div className="grid min-h-[60vh] place-items-center font-mono text-[11px] tracking-[0.26em] text-stone">
-                  LOADING THE SLIDE PRESS…
+                  WAKING THE PRESS…
                 </div>
               }
             >
-              <SlidesTool file={pptFile} onPick={setPptFile} onClose={() => setTool("pdf")} />
+              {tool === "slides" && (
+                <SlidesTool file={pptFile} onPick={setPptFile} onClose={() => setTool("pdf")} />
+              )}
+              {tool === "images" && (
+                <ImagesTool files={imageFiles} onFiles={setImageFiles} onClose={() => setTool("pdf")} />
+              )}
+              {tool === "pdfkit" && (
+                <PdfKitTool files={kitFiles} onFiles={setKitFiles} onClose={() => setTool("pdf")} />
+              )}
             </Suspense>
           </motion.div>
         ) : !inWorkspace ? (
@@ -376,6 +410,7 @@ export default function App() {
               onFile={handleFile}
               onClearError={() => setError(null)}
               onSlides={() => setTool("slides")}
+              onTool={setTool}
             />
           </motion.div>
         ) : (

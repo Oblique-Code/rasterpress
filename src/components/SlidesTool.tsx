@@ -18,16 +18,22 @@ import {
 import { formatBytes } from "../lib/pdf";
 import {
   PAGE_SIZES,
+  deckToImages,
   deckToPdf,
+  deckToText,
   friendlyPptError,
   loadPresentation,
   prepareImages,
   renderSlideThumb,
+  textExtension,
+  zipDeckImages,
+  type DeckImageOptions,
   type ImageMap,
   type PptDeck,
   type PptFormat,
   type PdfOptions,
 } from "../lib/ppt";
+import { canEncode, type RasterFormat } from "../lib/raster";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -46,6 +52,14 @@ const ENCODINGS: Record<PptFormat, { label: string; tag: string; blurb: string }
 };
 
 const PAGE_ORDER: PdfOptions["pageSize"][] = ["match", "a4-landscape", "letter-landscape", "a4", "letter"];
+
+type Output = "pdf" | "images" | "text";
+
+const OUTPUTS: Record<Output, { label: string; tag: string; blurb: string }> = {
+  pdf: { label: "PDF", tag: "DOC", blurb: "One PDF page per slide, at the deck's own size." },
+  images: { label: "IMAGES", tag: "ZIP", blurb: "A JPG / PNG / WebP file per slide — for galleries and web." },
+  text: { label: "TEXT", tag: "MD", blurb: "Titles, bullets and tables as Markdown or plain text." },
+};
 
 function baseName(name: string) {
   const base = name.replace(/\.(pptx|ppt)$/i, "").trim() || "presentation";
@@ -69,13 +83,17 @@ export default function SlidesTool({ file, onPick, onClose }: SlidesToolProps) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [rendering, setRendering] = useState<number | null>(null);
 
+  const [output, setOutput] = useState<Output>("pdf");
+  const [imageFormat, setImageFormat] = useState<RasterFormat>("jpeg");
+  const [textFormat, setTextFormat] = useState<"markdown" | "text">("markdown");
   const [pxPerPt, setPxPerPt] = useState(2);
   const [format, setFormat] = useState<PptFormat>("jpeg");
   const [quality, setQuality] = useState(0.86);
   const [pageSize, setPageSize] = useState<PdfOptions["pageSize"]>("match");
   const [marginPt, setMarginPt] = useState(24);
 
-  const [result, setResult] = useState<{ blob: Blob; pages: number } | null>(null);
+  const [result, setResult] = useState<{ blob: Blob; pages: number; kind: Output } | null>(null);
+  const webpOk = useMemo(() => canEncode("webp"), []);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
 
   const imagesRef = useRef<ImageMap | null>(null);
@@ -145,18 +163,44 @@ export default function SlidesTool({ file, onPick, onClose }: SlidesToolProps) {
     setPhase("converting");
     setProgress({ done: 0, total: slides.length });
     try {
-      const out = await deckToPdf(
-        deck,
-        slides,
-        imagesRef.current,
-        { pxPerPt, format, quality, pageSize, marginPt: pageSize === "match" ? 0 : marginPt },
-        { title: file ? baseName(file.name) : undefined },
-        (done, total) => {
-          setProgress({ done, total });
-          setRendering(slides[done - 1]?.index ?? null);
-        },
-      );
-      setResult({ blob: out.blob, pages: out.pages });
+      if (output === "pdf") {
+        const out = await deckToPdf(
+          deck,
+          slides,
+          imagesRef.current,
+          { pxPerPt, format, quality, pageSize, marginPt: pageSize === "match" ? 0 : marginPt },
+          { title: file ? baseName(file.name) : undefined },
+          (done, total) => {
+            setProgress({ done, total });
+            setRendering(slides[done - 1]?.index ?? null);
+          },
+        );
+        setResult({ blob: out.blob, pages: out.pages, kind: "pdf" });
+      } else if (output === "images") {
+        const opts: DeckImageOptions = {
+          pxPerPt,
+          format: imageFormat === "webp" && !webpOk ? "jpeg" : imageFormat,
+          quality,
+        };
+        const files = await deckToImages(
+          deck,
+          slides,
+          imagesRef.current,
+          opts,
+          (done, total) => {
+            setProgress({ done, total });
+            setRendering(slides[done - 1]?.index ?? null);
+          },
+        );
+        const blob = await zipDeckImages(files, (pct) => setProgress({ done: Math.round(pct), total: 100 }));
+        setResult({ blob, pages: files.length, kind: "images" });
+      } else {
+        const text = deckToText(deck, { format: textFormat, includeTables: true });
+        const blob = new Blob([text], {
+          type: textFormat === "markdown" ? "text/markdown" : "text/plain",
+        });
+        setResult({ blob, pages: deck.slides.length, kind: "text" });
+      }
       setPhase("done");
     } catch (err) {
       setError(friendlyPptError(err));
@@ -164,19 +208,22 @@ export default function SlidesTool({ file, onPick, onClose }: SlidesToolProps) {
     } finally {
       setRendering(null);
     }
-  }, [deck, selected, phase, pxPerPt, format, quality, pageSize, marginPt, file]);
+  }, [deck, selected, phase, output, imageFormat, textFormat, webpOk, pxPerPt, format, quality, pageSize, marginPt, file]);
 
   const download = useCallback(() => {
     if (!result) return;
+    const stem = file ? baseName(file.name) : "presentation";
+    const suffix =
+      result.kind === "pdf" ? ".pdf" : result.kind === "images" ? `-${imageFormat}.zip` : `.${textExtension(textFormat)}`;
     const url = URL.createObjectURL(result.blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${file ? baseName(file.name) : "presentation"}.pdf`;
+    a.download = `${stem}${suffix}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-  }, [result, file]);
+  }, [result, file, imageFormat, textFormat]);
 
   const dims = useMemo(() => {
     if (!deck) return null;
@@ -357,7 +404,7 @@ export default function SlidesTool({ file, onPick, onClose }: SlidesToolProps) {
   const ratio = deck.wPt / deck.hPt;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-56 pt-24 sm:px-6 sm:pt-28">
+    <div className="mx-auto max-w-7xl px-4 pb-56 pt-24 sm:px-6 sm:pt-28" data-tool="slides">
       {shared}
 
       <motion.div
@@ -434,7 +481,56 @@ export default function SlidesTool({ file, onPick, onClose }: SlidesToolProps) {
             <span className="size-1.5 animate-pulse rounded-full bg-accent" />
           </div>
 
-          <SettingsGroup label="RESOLUTION">
+          <SettingsGroup label="OUTPUT">
+            <div className="grid grid-cols-3 gap-2">
+              {(Object.keys(OUTPUTS) as Output[]).map((o) => (
+                <SettingButton
+                  key={o}
+                  active={output === o}
+                  disabled={phase === "converting"}
+                  onClick={() => {
+                    setOutput(o);
+                    setResult(null);
+                  }}
+                  title={OUTPUTS[o].blurb}
+                >
+                  <span className="block text-[13px] font-bold leading-none">{OUTPUTS[o].label}</span>
+                  <span className={`mt-1 block font-mono text-[8.5px] tracking-[0.1em] ${output === o ? "text-ink/70" : "text-paper/60"}`}>
+                    {OUTPUTS[o].tag}
+                  </span>
+                </SettingButton>
+              ))}
+            </div>
+            <p className="mt-3 text-[12.5px] leading-snug text-paper/75">{OUTPUTS[output].blurb}</p>
+          </SettingsGroup>
+
+          {output === "text" && (
+            <SettingsGroup label="TEXT FORMAT">
+              <div className="grid grid-cols-2 gap-2">
+                {(["markdown", "text"] as const).map((f) => (
+                  <SettingButton
+                    key={f}
+                    active={textFormat === f}
+                    disabled={phase === "converting"}
+                    onClick={() => {
+                      setTextFormat(f);
+                      setResult(null);
+                    }}
+                    title={f === "markdown" ? "Headings, bullets and tables as Markdown (.md)" : "Plain text with a form feed between slides (.txt)"}
+                  >
+                    <span className="block font-mono text-[10px] font-semibold tracking-[0.12em]">
+                      {f === "markdown" ? "MARKDOWN .MD" : "PLAIN .TXT"}
+                    </span>
+                  </SettingButton>
+                ))}
+              </div>
+              <p className="mt-3 text-[12.5px] leading-snug text-paper/75">
+                Titles, bullet levels and tables survive. So does the order you read the slide in.
+              </p>
+            </SettingsGroup>
+          )}
+
+          <SettingsGroup label={output === "images" ? "IMAGE RESOLUTION" : "RESOLUTION"}>
             <div className="grid grid-cols-4 gap-2">
               {RESOLUTIONS.map((r) => (
                 <SettingButton
@@ -456,6 +552,7 @@ export default function SlidesTool({ file, onPick, onClose }: SlidesToolProps) {
             </div>
           </SettingsGroup>
 
+          {output === "pdf" && (
           <SettingsGroup label="PDF PAGE SIZE">
             <div className="grid grid-cols-2 gap-2">
               {PAGE_ORDER.map((k) => (
@@ -504,29 +601,39 @@ export default function SlidesTool({ file, onPick, onClose }: SlidesToolProps) {
               </div>
             )}
           </SettingsGroup>
+          )}
 
-          <SettingsGroup label="PAGE ENCODING">
+          <SettingsGroup label={output === "images" ? "IMAGE FORMAT" : "PAGE ENCODING"}>
             <div className="grid grid-cols-2 gap-2">
-              {(Object.keys(ENCODINGS) as PptFormat[]).map((f) => (
+              {(output === "images" ? (["jpeg", "png", "webp"] as RasterFormat[]) : (Object.keys(ENCODINGS) as PptFormat[])).map((f) => (
                 <SettingButton
                   key={f}
-                  active={format === f}
-                  disabled={phase === "converting"}
+                  active={(output === "images" ? imageFormat : format) === f}
+                  disabled={phase === "converting" || (f === "webp" && !webpOk)}
                   onClick={() => {
-                    setFormat(f);
+                    if (output === "images") setImageFormat(f as RasterFormat);
+                    else setFormat(f as PptFormat);
                     setResult(null);
                   }}
-                  title={ENCODINGS[f].blurb}
+                  title={f === "webp" && !webpOk ? "This browser cannot encode WebP" : ENCODINGS[f as PptFormat]?.blurb ?? "Smaller files, transparency kept where available"}
                 >
-                  <span className="block text-[15px] font-bold leading-none">{ENCODINGS[f].label}</span>
-                  <span className={`mt-1 block font-mono text-[8.5px] tracking-[0.1em] ${format === f ? "text-ink/70" : "text-paper/60"}`}>
-                    {ENCODINGS[f].tag}
+                  <span className="block text-[15px] font-bold leading-none">
+                    {ENCODINGS[f as PptFormat]?.label ?? "WEBP"}
+                  </span>
+                  <span className={`mt-1 block font-mono text-[8.5px] tracking-[0.1em] ${
+                    (output === "images" ? imageFormat : format) === f ? "text-ink/70" : "text-paper/60"
+                  }`}>
+                    {ENCODINGS[f as PptFormat]?.tag ?? "TINY"}
                   </span>
                 </SettingButton>
               ))}
             </div>
-            <p className="mt-3 text-[12.5px] leading-snug text-paper/75">{ENCODINGS[format].blurb}</p>
-            {format === "jpeg" && (
+            <p className="mt-3 text-[12.5px] leading-snug text-paper/75">
+              {output === "images" && imageFormat === "webp"
+                ? "WebP pages — the smallest files, ideal for the web."
+                : ENCODINGS[format].blurb}
+            </p>
+            {(output === "images" ? imageFormat !== "png" : format === "jpeg") && (
               <div className="mt-4">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="font-mono text-[9.5px] tracking-[0.22em] text-paper/70">QUALITY</span>
@@ -641,14 +748,20 @@ export default function SlidesTool({ file, onPick, onClose }: SlidesToolProps) {
                 </span>
                 <span className="hidden h-3.5 w-px bg-line sm:block" />
                 <span>
-                  {ENCODINGS[format].label} · {pxPerPt}×
-                  {format === "jpeg" && ` · Q${Math.round(quality * 100)}`}
+                  {output === "text"
+                    ? textFormat === "markdown"
+                      ? "MARKDOWN"
+                      : "PLAIN TEXT"
+                    : `${output === "images" ? imageFormat.toUpperCase() : ENCODINGS[format].label} · ${pxPerPt}×${
+                        (output === "images" ? imageFormat !== "png" : format === "jpeg") ? ` · Q${Math.round(quality * 100)}` : ""
+                      }`}
                 </span>
                 {result && (
                   <>
                     <span className="hidden h-3.5 w-px bg-line sm:block" />
                     <span className="text-accent">
-                      {result.pages} PP · {formatBytes(result.blob.size)}
+                      {result.pages} {result.kind === "pdf" ? "PP" : result.kind === "images" ? "FILES" : "SLIDES"} ·{" "}
+                      {formatBytes(result.blob.size)}
                     </span>
                   </>
                 )}
@@ -675,7 +788,8 @@ export default function SlidesTool({ file, onPick, onClose }: SlidesToolProps) {
                   onClick={download}
                   className="flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 font-mono text-[11px] font-semibold tracking-[0.16em] text-cream shadow-[0_14px_30px_-14px_rgba(255,74,28,0.8)] transition-transform hover:-translate-y-0.5"
                 >
-                  <Download size={14} /> DOWNLOAD PDF
+                  <Download size={14} />
+                  {result?.kind === "images" ? "DOWNLOAD ZIP" : result?.kind === "text" ? `DOWNLOAD ${textFormat === "markdown" ? "MD" : "TXT"}` : "DOWNLOAD PDF"}
                 </button>
               </motion.div>
             ) : (
@@ -693,7 +807,13 @@ export default function SlidesTool({ file, onPick, onClose }: SlidesToolProps) {
                 ) : (
                   <Images size={14} className="text-accent" />
                 )}
-                {phase === "converting" ? "WORKING…" : "CONVERT TO PDF"}
+                {phase === "converting"
+                  ? "WORKING…"
+                  : output === "images"
+                    ? "EXPORT SLIDES AS IMAGES"
+                    : output === "text"
+                      ? "EXPORT SLIDE TEXT"
+                      : "CONVERT TO PDF"}
               </motion.button>
             )}
           </AnimatePresence>
