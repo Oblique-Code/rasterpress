@@ -1,8 +1,11 @@
 import { useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { TOOLS, TOOL_ORDER, type Tool } from "../lib/tools";
 import {
   Archive,
   ArrowRight,
+  Grid3x3,
+  Images,
   Asterisk,
   FileText,
   FileUp,
@@ -95,10 +98,54 @@ const FAQ = [
     a: "Yes. Drop a .pptx (PowerPoint 2007+) or a legacy .ppt (97–2003) file and the deck is read inside your browser — masters, layouts, theme colours, autofit text, tables and pictures included — then pressed into a real PDF with one page per slide at the deck's own physical size. You choose the resolution (up to 216 DPI), JPEG or PNG page encoding, and whether pages match the slide or fit A4 / US Letter. Anything that can't be drawn in a browser (charts, SmartArt, embedded video) is reported instead of silently dropped.",
   },
   {
+    q: "Can I combine JPG, PNG or HEIC images into a single PDF?",
+    a: "Yes — open the Images → PDF press and drop in as many pictures as you like. Re-order them, rotate them, then choose a page: match each image's own size, or fit A4, US Letter or Legal with an even margin. JPEG and PNG pages are embedded byte-for-byte, so nothing is re-compressed and quality is untouched. The same press also works the other way: re-encode the batch as smaller JPG, PNG or WebP files and download them as a ZIP.",
+  },
+  {
+    q: "Can I merge, split or compress PDFs without uploading them?",
+    a: "Yes. The PDF Workbench runs entirely in this tab: merge several PDFs into one (in the order you set), split or extract page ranges into separate files, rotate or delete individual pages, stamp page numbers or a text watermark, and shrink a scanned document by flattening its pages to JPEG at the resolution you pick. Nothing is uploaded, and no page count or file-size limit applies.",
+  },
+  {
     q: "Can I download all converted pages as a ZIP?",
     a: "Yes. After converting, click the ZIP export button to download all pages as a single archive in one click. You can also select or exclude individual pages before converting.",
   },
 ];
+
+const PRESS_ICONS: Record<Tool, typeof FileText> = {
+  pdf: FileUp,
+  slides: Presentation,
+  images: Images,
+  pdfkit: Grid3x3,
+};
+
+const PRESS_CARDS = TOOL_ORDER.map((id) => TOOLS[id]);
+
+const extsOf = (accept: string) =>
+  accept
+    .split(",")
+    .filter((a) => a.startsWith("."))
+    .slice(0, 4)
+    .join(" ");
+
+export const PICKER_ACCEPT = [
+  ".pdf",
+  ".pptx",
+  ".ppt",
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/bmp",
+  "image/tiff",
+  "image/avif",
+  ".heic",
+].join(",");
+
+const PressIcon = ({ tool }: { tool: Tool }) => {
+  const Icon = PRESS_ICONS[tool];
+  return <Icon size={18} />;
+};
 
 const GitHubMark = ({ className = "" }: { className?: string }) => (
   <svg viewBox="0 0 16 16" aria-hidden className={className} fill="currentColor">
@@ -112,9 +159,11 @@ interface HeroProps {
   onFile: (file: File) => void;
   onClearError: () => void;
   onSlides: () => void;
+  /** jump straight to another press */
+  onTool?: (t: "pdf" | "slides" | "images" | "pdfkit") => void;
 }
 
-export default function Hero({ loading, error, onFile, onClearError, onSlides }: HeroProps) {
+export default function Hero({ loading, error, onFile, onClearError, onSlides, onTool }: HeroProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
@@ -150,7 +199,7 @@ export default function Hero({ loading, error, onFile, onClearError, onSlides }:
               className="mb-6 flex items-center gap-3 font-mono text-[11px] tracking-[0.3em] text-ink2"
             >
               <span className="inline-block size-1.5 rounded-full bg-accent" />
-              FREE UNLIMITED PDF → IMAGE · PPTX/PPT → PDF
+              FREE UNLIMITED · FOUR PRESSES · ZERO UPLOADS
             </motion.p>
 
             <motion.h1
@@ -176,8 +225,9 @@ export default function Hero({ loading, error, onFile, onClearError, onSlides }:
               className="mt-7 max-w-md text-lg leading-relaxed text-ink2"
             >
               Convert unlimited PDF pages to perfect JPG, PNG or WebP images at
-              print-grade resolution — 100% free, no sign-up, no watermarks,
-              no file-size caps. Entirely in your browser.
+              print-grade resolution — and turn decks, photos and whole
+              documents into whatever you need next. 100% free, no sign-up, no
+              watermarks, no file-size caps. Entirely in your browser.
             </motion.p>
 
             <motion.div
@@ -219,6 +269,23 @@ export default function Hero({ loading, error, onFile, onClearError, onSlides }:
                   className="transition-transform group-hover:translate-x-1"
                 />
               </button>
+              {onTool && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { id: "images" as const, label: "Images → PDF", icon: Images },
+                    { id: "pdfkit" as const, label: "Merge / split / compress", icon: Grid3x3 },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => onTool(t.id)}
+                      className="flex items-center gap-2 rounded-full border border-line bg-cream px-3.5 py-2 font-mono text-[10.5px] tracking-[0.14em] text-ink2 transition-all hover:border-ink/40 hover:text-ink"
+                    >
+                      <t.icon size={13} className="text-accent" />
+                      {t.label.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              )}
               <p className="max-w-[16rem] text-[12.5px] leading-snug text-stone">
                 .pptx and legacy .ppt are parsed in the tab too — one PDF page per
                 slide, at the deck's own size.
@@ -249,7 +316,7 @@ export default function Hero({ loading, error, onFile, onClearError, onSlides }:
               <div
                 role="button"
                 tabIndex={0}
-                aria-label="Upload a PDF"
+                aria-label="Upload a PDF, presentation or image"
                 onClick={() => !loading && inputRef.current?.click()}
                 onKeyDown={(e) => e.key === "Enter" && inputRef.current?.click()}
                 onDragEnter={(e) => {
@@ -288,7 +355,7 @@ export default function Hero({ loading, error, onFile, onClearError, onSlides }:
                 <input
                   ref={inputRef}
                   type="file"
-                  accept=".pdf,.pptx,.ppt,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint"
+                  accept={PICKER_ACCEPT}
                   className="hidden"
                   onChange={(e) => {
                     pick(e.target.files);
@@ -374,6 +441,48 @@ export default function Hero({ loading, error, onFile, onClearError, onSlides }:
           </div>
         </div>
       </div>
+
+      {/* ------------------------------------------------ presses */}
+      <section id="tools" className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 sm:pt-28">
+        <div className="mb-9 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="font-mono text-[11px] tracking-[0.28em] text-accent">FOUR PRESSES</p>
+            <h2 className="mt-3 font-display text-3xl font-medium italic tracking-tight sm:text-4xl">
+              One page, every direction
+            </h2>
+          </div>
+          <p className="max-w-sm text-[13.5px] leading-relaxed text-ink2">
+            The same ink-and-orange workbench, whichever way you need the paper to go.
+            Nothing is uploaded — pick a press and drop files straight in.
+          </p>
+        </div>
+
+        <div className="grid gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
+          {PRESS_CARDS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => onTool?.(t.id)}
+              aria-label={`Open the ${t.tab} press`}
+              className="group flex flex-col bg-cream p-6 text-left transition-colors hover:bg-paper"
+            >
+              <span className="flex items-center gap-3">
+                <span className="grid size-10 place-items-center rounded-xl border border-line bg-paper text-accent transition-transform group-hover:-translate-y-0.5">
+                  <PressIcon tool={t.id} />
+                </span>
+                <span className="font-mono text-[10px] tracking-[0.22em] text-stone">
+                  {extsOf(t.accept).toUpperCase()}
+                </span>
+              </span>
+              <span className="mt-4 text-[16px] font-semibold tracking-tight">{t.tab}</span>
+              <span className="mt-2 flex-1 text-[13px] leading-relaxed text-ink2">{t.blurb}</span>
+              <span className="mt-4 flex items-center gap-1.5 font-mono text-[10px] tracking-[0.18em] text-accent">
+                OPEN THE PRESS
+                <ArrowRight size={13} className="transition-transform group-hover:translate-x-1" />
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {/* ------------------------------------------------ steps */}
       <section id="how" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-28">
