@@ -22,7 +22,7 @@ interface Item {
 }
 
 const ITEMS: Item[] = [
-  { id: "pdf", label: "PDF → Images", tool: "pdf", href: "#convert" },
+  { id: "pdf", label: "PDF → Images / Markdown", tool: "pdf", href: "#convert" },
   { id: "slides", label: "Slides → PDF", tool: "slides", href: "#convert" },
   { id: "how", label: "How it works", href: "#how" },
   { id: "faq", label: "FAQ", href: "#faq" },

@@ -40,6 +40,7 @@ const TICKER = [
   "PPT TO PDF",
   "PDF TO PNG",
   "PDF TO WEBP",
+  "PDF TO MARKDOWN",
   "NO UPLOAD",
   "216 DPI PRINT",
   "ZIP EXPORT",
@@ -75,8 +76,12 @@ const FAQ = [
     a: "Drop your PDF into Rasterpress, pick JPG, PNG or WebP, choose a resolution up to 216 DPI, and press convert. Every page becomes a downloadable image in seconds — grab pages individually or all of them as a ZIP. It's completely free and unlimited, with no sign-up, no watermarks, no file-size caps, and no daily quotas.",
   },
   {
+    q: "Can I convert a PDF to Markdown?",
+    a: "Yes. Choose Markdown in the PDF workspace to create one .md file with a heading for each selected page and its extracted text. Scanned pages can be read with optional English OCR. OCR can make mistakes, and text inside pictures on pages that already contain selectable text may not be captured.",
+  },
+  {
     q: "Does Rasterpress upload my files to a server?",
-    a: "No. Rasterpress is 100% client-side — it converts your PDF entirely inside your browser. Your files never leave your device and are never sent to any server, making it the most private PDF to image converter available online.",
+    a: "No. Your PDF stays in your browser and is never uploaded. Optional scanned-page OCR runs locally in a browser worker. The OCR engine and English language model are fetched from jsDelivr on first use; only those static resources are downloaded, not your PDF or its text.",
   },
   {
     q: "Is there a file size limit or page limit?",
@@ -150,7 +155,7 @@ export default function Hero({ loading, error, onFile, onClearError, onSlides }:
               className="mb-6 flex items-center gap-3 font-mono text-[11px] tracking-[0.3em] text-ink2"
             >
               <span className="inline-block size-1.5 rounded-full bg-accent" />
-              FREE UNLIMITED PDF → IMAGE · PPTX/PPT → PDF
+              FREE PDF → IMAGES / MARKDOWN · PPTX/PPT → PDF
             </motion.p>
 
             <motion.h1
@@ -175,9 +180,9 @@ export default function Hero({ loading, error, onFile, onClearError, onSlides }:
               custom={2}
               className="mt-7 max-w-md text-lg leading-relaxed text-ink2"
             >
-              Convert unlimited PDF pages to perfect JPG, PNG or WebP images at
-              print-grade resolution — 100% free, no sign-up, no watermarks,
-              no file-size caps. Entirely in your browser.
+              Convert PDF pages to JPG, PNG or WebP, or extract page-by-page
+              Markdown with optional OCR for scanned pages. Free, unlimited,
+              private by design — your document stays in this browser.
             </motion.p>
 
             <motion.div
