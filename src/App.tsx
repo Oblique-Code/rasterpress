@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, FileText, ShieldCheck } from "lucide-react";
+import type { OutputMode } from "./components/Controls";
+import { buildMarkdownDocument, disposeOcrWorker, extractPdfPage } from "./lib/markdown";
 import Nav, { type Tool } from "./components/Nav";
 import Hero from "./components/Hero";
 
@@ -17,6 +19,7 @@ import {
   basePageDims,
   buildZip,
   formatBytes,
+  downloadUrl,
   friendlyPdfError,
   loadPdf,
   padPage,
@@ -43,6 +46,9 @@ export default function App() {
   const [fileSize, setFileSize] = useState(0);
   const [pageCount, setPageCount] = useState(0);
 
+  const [mode, setMode] = useState<OutputMode>("images");
+  const [ocrScans, setOcrScans] = useState(true);
+  const [markdownResult, setMarkdownResult] = useState<{ url: string; size: number; name: string } | null>(null);
   const [format, setFormat] = useState<OutputFormat>("jpeg");
   const [quality, setQuality] = useState(0.85);
   const [scale, setScale] = useState(2);
@@ -115,6 +121,10 @@ export default function App() {
     setResults((prev) => {
       Object.values(prev).forEach((r) => URL.revokeObjectURL(r.url));
       return {};
+    });
+    setMarkdownResult((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return null;
     });
     setFailed(0);
   }, []);
@@ -228,6 +238,22 @@ export default function App() {
     },
     [clearResults],
   );
+  const changeMode = useCallback(
+    (nextMode: OutputMode) => {
+      setMode(nextMode);
+      clearResults();
+      setPhase((p) => (p === "done" ? "ready" : p));
+    },
+    [clearResults],
+  );
+  const changeOcrScans = useCallback(
+    (enabled: boolean) => {
+      setOcrScans(enabled);
+      clearResults();
+      setPhase((p) => (p === "done" ? "ready" : p));
+    },
+    [clearResults],
+  );
   const changeScale = useCallback(
     (s: number) => {
       setScale(s);
@@ -259,6 +285,31 @@ export default function App() {
     setPhase("converting");
     setProgress({ done: 0, total: pages.length });
 
+    if (mode === "markdown") {
+      const markdownPages = [];
+      let failures = 0;
+      for (const [index, pageNumber] of pages.entries()) {
+        setRenderingPage(pageNumber);
+        try {
+          markdownPages.push(await extractPdfPage(doc, pageNumber, ocrScans));
+        } catch {
+          failures += 1;
+          markdownPages.push({ page: pageNumber, text: "", ocr: false });
+        }
+        setProgress({ done: index + 1, total: pages.length });
+      }
+
+      await disposeOcrWorker();
+      const content = buildMarkdownDocument(fileName, markdownPages);
+      const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      setMarkdownResult({ url, size: blob.size, name: `${base}.md` });
+      setRenderingPage(null);
+      setFailed(failures);
+      setPhase("done");
+      return;
+    }
+
     let failures = 0;
     for (const page of pages) {
       setRenderingPage(page);
@@ -288,7 +339,7 @@ export default function App() {
     setRenderingPage(null);
     setFailed(failures);
     setPhase("done");
-  }, [phase, selected, fileName, format, scale, quality, clearResults]);
+  }, [phase, selected, fileName, format, scale, quality, mode, ocrScans, clearResults]);
 
   const convertRef = useRef(convert);
   convertRef.current = convert;
@@ -314,6 +365,10 @@ export default function App() {
       setZipping(false);
     }
   }, [zipping, selected, results, fileName, format]);
+
+  const downloadMarkdown = useCallback(() => {
+    if (markdownResult) downloadUrl(markdownResult.url, markdownResult.name);
+  }, [markdownResult]);
 
   /* ------------------------------------------------ derived */
 
@@ -429,6 +484,10 @@ export default function App() {
 
                 <div className="grid items-start gap-6 lg:grid-cols-[340px_1fr] lg:gap-8">
                   <Controls
+                    mode={mode}
+                    onMode={changeMode}
+                    ocrScans={ocrScans}
+                    onOcrScans={changeOcrScans}
                     format={format}
                     onFormat={changeFormat}
                     webpOk={webpOk}
@@ -481,19 +540,22 @@ export default function App() {
 
               <BottomBar
                 phase={phase}
+                mode={mode}
                 selected={selected.size}
                 total={pageCount}
                 format={format}
                 scale={scale}
                 quality={quality}
                 progress={progress}
-                resultsCount={resultsList.length}
-                resultsSize={resultsSize}
+                resultsCount={mode === "markdown" ? (markdownResult ? 1 : 0) : resultsList.length}
+                resultsSize={mode === "markdown" ? (markdownResult?.size ?? 0) : resultsSize}
+                markdownName={markdownResult?.name ?? "document.md"}
                 failed={failed}
                 zipping={zipping}
                 zipPct={zipPct}
                 onConvert={() => convertRef.current()}
                 onZip={zipAll}
+                onMarkdownDownload={downloadMarkdown}
                 onReset={reset}
               />
             </motion.div>

@@ -1,9 +1,11 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { FileImage, Loader2, Package, RotateCcw } from "lucide-react";
+import { Download, FileImage, FileText, Loader2, Package, RotateCcw } from "lucide-react";
+import type { OutputMode } from "./Controls";
 import { FORMATS, formatBytes, type OutputFormat, type Phase } from "../lib/pdf";
 
 interface BottomBarProps {
   phase: Phase;
+  mode: OutputMode;
   selected: number;
   total: number;
   format: OutputFormat;
@@ -12,17 +14,20 @@ interface BottomBarProps {
   progress: { done: number; total: number };
   resultsCount: number;
   resultsSize: number;
+  markdownName: string;
   failed: number;
   zipping: boolean;
   zipPct: number;
   onConvert: () => void;
   onZip: () => void;
+  onMarkdownDownload: () => void;
   onReset: () => void;
 }
 
 export default function BottomBar(props: BottomBarProps) {
   const {
     phase,
+    mode,
     selected,
     total,
     format,
@@ -31,11 +36,13 @@ export default function BottomBar(props: BottomBarProps) {
     progress,
     resultsCount,
     resultsSize,
+    markdownName,
     failed,
     zipping,
     zipPct,
     onConvert,
     onZip,
+    onMarkdownDownload,
     onReset,
   } = props;
 
@@ -81,8 +88,9 @@ export default function BottomBar(props: BottomBarProps) {
                   </span>
                   <span className="hidden h-3.5 w-px bg-line sm:block" />
                   <span className="font-mono text-[10.5px] tracking-[0.14em] text-stone">
-                    {FORMATS[format].label} · {scale}×
-                    {format !== "png" && ` · Q${Math.round(quality * 100)}`}
+                    {mode === "markdown"
+                      ? `MARKDOWN · ${markdownName}`
+                      : `${FORMATS[format].label} · ${scale}×${format !== "png" ? ` · Q${Math.round(quality * 100)}` : ""}`}
                   </span>
                   {done && (
                     <>
@@ -112,7 +120,7 @@ export default function BottomBar(props: BottomBarProps) {
                 <RotateCcw size={16} />
               </button>
 
-              {done && (
+              {done && mode === "images" && (
                 <motion.button
                   initial={{ scale: 0.9, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
@@ -141,6 +149,18 @@ export default function BottomBar(props: BottomBarProps) {
                 </motion.button>
               )}
 
+              {done && mode === "markdown" && (
+                <motion.button
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  onClick={onMarkdownDownload}
+                  className="flex h-11 items-center justify-center gap-2 rounded-full border border-ink bg-ink px-5 text-sm font-semibold text-paper transition-all hover:shadow-[0_10px_30px_-10px_rgba(27,24,19,0.6)]"
+                >
+                  <Download size={16} className="text-accent" />
+                  Download .md
+                </motion.button>
+              )}
+
               <button
                 onClick={onConvert}
                 disabled={converting || zipping || selected === 0}
@@ -153,8 +173,8 @@ export default function BottomBar(props: BottomBarProps) {
                   </>
                 ) : (
                   <>
-                    <FileImage size={16} />
-                    {done ? `Re-press ${selected}` : `Press ${selected} page${selected === 1 ? "" : "s"}`}
+                    {mode === "markdown" ? <FileText size={16} /> : <FileImage size={16} />}
+                    {done ? `Re-press ${selected}` : mode === "markdown" ? `Create Markdown` : `Press ${selected} page${selected === 1 ? "" : "s"}`}
                   </>
                 )}
               </button>

@@ -1,12 +1,18 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Crosshair, SlidersHorizontal } from "lucide-react";
+import { Crosshair, FileText, FileImage, SlidersHorizontal } from "lucide-react";
 import {
   FORMATS,
   SCALES,
   type OutputFormat,
 } from "../lib/pdf";
 
+export type OutputMode = "images" | "markdown";
+
 interface ControlsProps {
+  mode: OutputMode;
+  onMode: (mode: OutputMode) => void;
+  ocrScans: boolean;
+  onOcrScans: (enabled: boolean) => void;
   format: OutputFormat;
   onFormat: (f: OutputFormat) => void;
   webpOk: boolean;
@@ -24,6 +30,10 @@ interface ControlsProps {
 
 export default function Controls(props: ControlsProps) {
   const {
+    mode,
+    onMode,
+    ocrScans,
+    onOcrScans,
     format,
     onFormat,
     webpOk,
@@ -57,9 +67,57 @@ export default function Controls(props: ControlsProps) {
         <span className="size-1.5 animate-pulse rounded-full bg-accent" />
       </div>
 
-      {/* ------- format ------- */}
+      {/* ------- output type ------- */}
       <p className="mb-3 font-mono text-[10px] font-medium tracking-[0.25em] text-paper/70">
-        OUTPUT FORMAT
+        OUTPUT TYPE
+      </p>
+      <div className="mb-6 grid grid-cols-2 gap-2">
+        {([
+          { id: "images" as const, label: "Images", icon: FileImage },
+          { id: "markdown" as const, label: "Markdown", icon: FileText },
+        ]).map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            disabled={disabled}
+            aria-pressed={mode === id}
+            onClick={() => onMode(id)}
+            className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-semibold transition-all ${
+              mode === id
+                ? "border-accent bg-accent text-ink"
+                : "border-white/25 bg-white/[0.05] text-paper hover:border-white/45 hover:bg-white/10"
+            }`}
+          >
+            <Icon size={15} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {mode === "markdown" ? (
+        <div className="rounded-2xl border border-white/15 bg-white/[0.05] p-4">
+          <p className="text-sm font-semibold text-paper">One Markdown file, page by page</p>
+          <p className="mt-2 text-[12px] leading-relaxed text-paper/70">
+            Keeps each PDF page in order with a heading. Text is extracted locally; scanned pages can use English OCR.
+          </p>
+          <label className="mt-4 flex cursor-pointer items-start gap-2.5 border-t border-white/15 pt-4 text-[12px] leading-relaxed text-paper/85">
+            <input
+              type="checkbox"
+              checked={ocrScans}
+              disabled={disabled}
+              onChange={(event) => onOcrScans(event.target.checked)}
+              className="mt-0.5 accent-[#ff4a1c]"
+            />
+            <span>
+              OCR scanned pages <span className="block text-paper/55">English only · OCR model downloads on first use</span>
+            </span>
+          </label>
+          <p className="mt-3 text-[11px] leading-relaxed text-paper/55">
+            OCR is approximate. If a page mixes selectable text and embedded pictures, the text layer is preserved but picture text may not be captured.
+          </p>
+        </div>
+      ) : (
+      <>
+      <p className="mb-3 font-mono text-[10px] font-medium tracking-[0.25em] text-paper/70">
+        IMAGE FORMAT
       </p>
       <div className="grid grid-cols-3 gap-2">
         {(Object.keys(FORMATS) as OutputFormat[]).map((f) => {
@@ -189,6 +247,9 @@ export default function Controls(props: ControlsProps) {
           </p>
         )}
       </div>
+
+      </>
+      )}
 
       {/* ------- selection ------- */}
       <div className="mt-5 border-t border-white/15 pt-5">

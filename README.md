@@ -1,6 +1,6 @@
 # Rasterpress
 
-**Free, unlimited PDF to image converter — JPG, PNG & WebP — right in your browser.**
+**Free, unlimited PDF to image and Markdown converter — JPG, PNG, WebP & page-by-page Markdown — right in your browser.**
 
 🌐 **Live:** [rasterpress.vercel.app](https://rasterpress.vercel.app/)
 
@@ -12,12 +12,14 @@
 
 - 🆓 **Completely free** — no hidden fees, no premium tier, no daily quotas
 - ♾️ **Unlimited** — no file-size caps, no page limits, convert as much as you need
-- 🖼️ **Three output formats** — JPG (lossy), PNG (lossless), WebP (modern)
+- 🖼️ **Three image formats** — JPG (lossy), PNG (lossless), WebP (modern)
+- 📝 **PDF to Markdown** — one Markdown file with selected pages preserved in order and clearly separated by page headings
+- 🔎 **Optional scanned-page OCR** — English OCR for image-only/scanned pages; processing stays in the browser
 - 🔍 **Up to 216 DPI** — print-grade resolution (1×, 1.5×, 2×, 3× scale options)
 - 🎚️ **Adjustable quality** — fine-tune compression for JPG and WebP
 - 📦 **One-click ZIP export** — download all converted pages in a single archive
-- 🔒 **100% client-side** — files are processed in your browser via PDF.js and the Canvas API; nothing ever leaves your device
-- ⚡ **Fast** — ~0.2s per page
+- 🔒 **Client-side document processing** — PDFs are processed in your browser via PDF.js and the Canvas API; the document is never uploaded
+- ⚡ **Fast** — ~0.2s per page for image conversion
 - 📄 **Single-file build** — the entire app ships as one self-contained `index.html`
 
 ---
@@ -31,6 +33,7 @@
 | Styling | Tailwind CSS v4 |
 | Animations | Framer Motion |
 | PDF Engine | PDF.js (`pdfjs-dist`) |
+| OCR Engine | Tesseract.js (optional scanned-page English OCR) |
 | ZIP Packing | JSZip |
 | Build Tool | Vite + `vite-plugin-singlefile` |
 | Icons | Lucide React |
@@ -105,12 +108,13 @@ rasterpress/
 
 ## 🔒 Privacy
 
-Rasterpress is **private by architecture**, not just by policy:
+Rasterpress keeps your document private by architecture:
 
-- The PDF.js worker is bundled inline — no CDN requests
+- PDF files are read and converted locally in your browser; they are never sent to a server
 - No analytics, no tracking, no telemetry
-- No server to upload to — the app has no backend
-- Files exist only in your browser's memory for the duration of the session
+- No application backend or PDF upload endpoint
+- Optional scanned-page OCR runs in a browser worker. On first OCR use, Tesseract.js downloads its OCR engine and English language model from jsDelivr; those static resources are fetched, but your PDF and extracted text are not uploaded
+- Document files exist only in your browser's memory for the duration of the session
 
 ---
 
