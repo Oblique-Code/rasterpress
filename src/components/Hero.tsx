@@ -77,7 +77,7 @@ const FAQ = [
   },
   {
     q: "Can I convert a PDF to Markdown?",
-    a: "Yes. Choose Markdown in the PDF workspace to create one .md file with a heading for each selected page and its extracted text. Scanned pages can be read with optional English OCR. OCR can make mistakes, and text inside pictures on pages that already contain selectable text may not be captured.",
+    a: "Yes. Choose Markdown to create one .md file with each selected page’s visual preview and extracted text, in order. You can disable previews to keep the file smaller. Scanned pages can use optional English OCR, which can make mistakes; text inside pictures on mixed text-and-image pages may not be captured.",
   },
   {
     q: "Does Rasterpress upload my files to a server?",

@@ -13,7 +13,7 @@
 - 🆓 **Completely free** — no hidden fees, no premium tier, no daily quotas
 - ♾️ **Unlimited** — no file-size caps, no page limits, convert as much as you need
 - 🖼️ **Three image formats** — JPG (lossy), PNG (lossless), WebP (modern)
-- 📝 **PDF to Markdown** — one Markdown file with selected pages preserved in order and clearly separated by page headings
+- 📝 **PDF to Markdown** — selected pages stay in order with page headings, embedded visual previews, and extracted text beneath each page
 - 🔎 **Optional scanned-page OCR** — English OCR for image-only/scanned pages; processing stays in the browser
 - 🔍 **Up to 216 DPI** — print-grade resolution (1×, 1.5×, 2×, 3× scale options)
 - 🎚️ **Adjustable quality** — fine-tune compression for JPG and WebP

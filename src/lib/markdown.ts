@@ -4,6 +4,7 @@ export interface MarkdownPage {
   page: number;
   text: string;
   ocr: boolean;
+  previewDataUrl?: string;
 }
 
 /** Rebuild text runs into readable lines without changing page order. */
@@ -78,24 +79,63 @@ async function recognizePage(page: PDFPageProxy): Promise<string> {
   }
 }
 
+async function renderPagePreview(page: PDFPageProxy): Promise<string> {
+  const viewport = page.getViewport({ scale: 1.4 });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.floor(viewport.width));
+  canvas.height = Math.max(1, Math.floor(viewport.height));
+  try {
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is unavailable");
+    await page.render({ canvas, canvasContext: context, viewport }).promise;
+    return canvas.toDataURL("image/png");
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 export async function extractPdfPage(
   doc: PDFDocumentProxy,
   pageNumber: number,
   runOcr: boolean,
+  includePagePreview: boolean,
 ): Promise<MarkdownPage> {
   const page = await doc.getPage(pageNumber);
   try {
     const text = await extractPageText(page);
+    let pageText = text;
+    let usedOcr = false;
     // Image-only/scanned pages typically have no text layer. Keep real text
     // untouched and use OCR only when there is effectively nothing to extract.
     if (runOcr && text.replace(/\s/g, "").length < 20) {
       const recognized = await recognizePage(page);
-      if (recognized) return { page: pageNumber, text: recognized, ocr: true };
+      if (recognized) {
+        pageText = recognized;
+        usedOcr = true;
+      }
     }
-    return { page: pageNumber, text, ocr: false };
+    let previewDataUrl: string | undefined;
+    if (includePagePreview) {
+      try {
+        previewDataUrl = await renderPagePreview(page);
+      } catch {
+        // A failed preview must not discard text that was successfully read.
+      }
+    }
+    return { page: pageNumber, text: pageText, ocr: usedOcr, previewDataUrl };
   } finally {
     page.cleanup();
   }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 export function buildMarkdownDocument(
@@ -106,10 +146,17 @@ export function buildMarkdownDocument(
   return (
     [
       `# ${title}`,
-      ...pages.flatMap(({ page, text, ocr }) => [
-        `## Page ${page}${ocr ? " (OCR)" : ""}`,
-        text || "*No selectable text was found on this page. Try enabling OCR for scanned pages.*",
-      ]),
+      ...pages.flatMap(({ page, text, ocr, previewDataUrl }) => {
+        const preview = previewDataUrl
+          ? `<div style="margin: 1rem 0 1.5rem; padding: 1rem; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 12px; text-align: center;">\n<img src="${previewDataUrl}" alt="Original PDF page ${page}" style="display: block; width: 100%; max-width: 900px; height: auto; margin: 0 auto; background: white; border: 1px solid #dedede; box-shadow: 0 8px 24px rgba(0,0,0,.12);">\n</div>`
+          : "";
+        const extracted = text || "No text could be extracted from this page. Enable OCR for scanned pages and try again.";
+        return [
+          `## Page ${page}${ocr ? " · OCR text" : ""}`,
+          preview,
+          `<details open>\n<summary><strong>Extracted text${ocr ? " (OCR — check for errors)" : ""}</strong></summary>\n\n<div style="white-space: pre-wrap; line-height: 1.65; font-family: system-ui, sans-serif; font-size: 1rem;">${escapeHtml(extracted)}</div>\n</details>`,
+        ].filter(Boolean);
+      }),
     ].join("\n\n").trimEnd() + "\n"
   );
 }

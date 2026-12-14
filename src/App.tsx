@@ -48,6 +48,7 @@ export default function App() {
 
   const [mode, setMode] = useState<OutputMode>("images");
   const [ocrScans, setOcrScans] = useState(true);
+  const [includePagePreviews, setIncludePagePreviews] = useState(true);
   const [markdownResult, setMarkdownResult] = useState<{ url: string; size: number; name: string } | null>(null);
   const [format, setFormat] = useState<OutputFormat>("jpeg");
   const [quality, setQuality] = useState(0.85);
@@ -254,6 +255,14 @@ export default function App() {
     },
     [clearResults],
   );
+  const changePagePreviews = useCallback(
+    (enabled: boolean) => {
+      setIncludePagePreviews(enabled);
+      clearResults();
+      setPhase((p) => (p === "done" ? "ready" : p));
+    },
+    [clearResults],
+  );
   const changeScale = useCallback(
     (s: number) => {
       setScale(s);
@@ -291,7 +300,9 @@ export default function App() {
       for (const [index, pageNumber] of pages.entries()) {
         setRenderingPage(pageNumber);
         try {
-          markdownPages.push(await extractPdfPage(doc, pageNumber, ocrScans));
+          markdownPages.push(
+            await extractPdfPage(doc, pageNumber, ocrScans, includePagePreviews),
+          );
         } catch {
           failures += 1;
           markdownPages.push({ page: pageNumber, text: "", ocr: false });
@@ -339,7 +350,7 @@ export default function App() {
     setRenderingPage(null);
     setFailed(failures);
     setPhase("done");
-  }, [phase, selected, fileName, format, scale, quality, mode, ocrScans, clearResults]);
+  }, [phase, selected, fileName, format, scale, quality, mode, ocrScans, includePagePreviews, clearResults]);
 
   const convertRef = useRef(convert);
   convertRef.current = convert;
@@ -488,6 +499,8 @@ export default function App() {
                     onMode={changeMode}
                     ocrScans={ocrScans}
                     onOcrScans={changeOcrScans}
+                    includePagePreviews={includePagePreviews}
+                    onIncludePagePreviews={changePagePreviews}
                     format={format}
                     onFormat={changeFormat}
                     webpOk={webpOk}
@@ -508,13 +521,20 @@ export default function App() {
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       transition={{ delay: 0.2, duration: 0.5 }}
-                      className="mb-4 flex items-baseline justify-between"
+                      className="mb-4 flex items-end justify-between gap-4"
                     >
-                      <h2 className="font-display text-2xl font-semibold italic tracking-tight">
-                        Pages
-                      </h2>
-                      <p className="font-mono text-[10px] tracking-[0.2em] text-stone">
-                        CLICK TO INCLUDE / EXCLUDE
+                      <div>
+                        <h2 className="font-display text-2xl font-semibold tracking-tight">
+                          {mode === "markdown" ? "Choose PDF pages" : "Pages"}
+                        </h2>
+                        <p className="mt-1 text-sm leading-relaxed text-ink2">
+                          {mode === "markdown"
+                            ? "Selected pages keep their original order and page design."
+                            : "Select the pages to include in your image export."}
+                        </p>
+                      </div>
+                      <p className="font-mono text-[10px] tracking-[0.12em] text-stone">
+                        {selected.size} OF {pageCount} SELECTED
                       </p>
                     </motion.div>
 
@@ -527,6 +547,7 @@ export default function App() {
                             index={idx}
                             selected={selected.has(page)}
                             converting={renderingPage === page}
+                            processingLabel={mode === "markdown" ? "READING PAGE…" : "RENDERING…"}
                             result={results[page]}
                             getThumb={getThumb}
                             onToggle={togglePage}

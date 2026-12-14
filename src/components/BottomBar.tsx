@@ -67,7 +67,7 @@ export default function BottomBar(props: BottomBarProps) {
               {converting ? (
                 <div>
                   <div className="flex items-baseline justify-between font-mono text-[10.5px] tracking-[0.16em] text-ink2">
-                    <span>PRESSING PAGES</span>
+                    <span>{mode === "markdown" ? "BUILDING MARKDOWN" : "RENDERING PAGES"}</span>
                     <span className="tabular-nums text-ink">
                       {progress.done}/{progress.total}
                     </span>
