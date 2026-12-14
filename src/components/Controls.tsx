@@ -13,6 +13,8 @@ interface ControlsProps {
   onMode: (mode: OutputMode) => void;
   ocrScans: boolean;
   onOcrScans: (enabled: boolean) => void;
+  includePagePreviews: boolean;
+  onIncludePagePreviews: (enabled: boolean) => void;
   format: OutputFormat;
   onFormat: (f: OutputFormat) => void;
   webpOk: boolean;
@@ -34,6 +36,8 @@ export default function Controls(props: ControlsProps) {
     onMode,
     ocrScans,
     onOcrScans,
+    includePagePreviews,
+    onIncludePagePreviews,
     format,
     onFormat,
     webpOk,
@@ -56,19 +60,23 @@ export default function Controls(props: ControlsProps) {
       initial={{ opacity: 0, x: -24 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
-      className="rounded-3xl border border-ink bg-ink p-6 text-paper shadow-[0_30px_60px_-30px_rgba(27,24,19,0.5)] sm:p-7 lg:sticky lg:top-24"
-      aria-label="Press settings"
+      className={`rounded-3xl border p-6 shadow-[0_24px_56px_-32px_rgba(27,24,19,0.3)] sm:p-7 lg:sticky lg:top-24 ${
+        mode === "markdown"
+          ? "border-line bg-cream text-ink"
+          : "border-ink bg-ink text-paper shadow-[0_30px_60px_-30px_rgba(27,24,19,0.5)]"
+      }`}
+      aria-label={mode === "markdown" ? "Markdown export settings" : "Image export settings"}
     >
       <div className="mb-7 flex items-center justify-between">
-        <span className="flex items-center gap-2.5 font-mono text-[11px] font-medium tracking-[0.28em] text-paper/85">
+        <span className={`flex items-center gap-2.5 font-mono text-[11px] font-medium tracking-[0.2em] ${mode === "markdown" ? "text-ink2" : "text-paper/85"}`}>
           <SlidersHorizontal size={14} className="text-accent" />
-          PRESS SETTINGS
+          {mode === "markdown" ? "MARKDOWN EXPORT" : "IMAGE EXPORT"}
         </span>
         <span className="size-1.5 animate-pulse rounded-full bg-accent" />
       </div>
 
       {/* ------- output type ------- */}
-      <p className="mb-3 font-mono text-[10px] font-medium tracking-[0.25em] text-paper/70">
+      <p className={`mb-3 font-mono text-[11px] font-medium tracking-[0.16em] ${mode === "markdown" ? "text-ink2" : "text-paper/70"}`}>
         OUTPUT TYPE
       </p>
       <div className="mb-6 grid grid-cols-2 gap-2">
@@ -84,7 +92,9 @@ export default function Controls(props: ControlsProps) {
             className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-semibold transition-all ${
               mode === id
                 ? "border-accent bg-accent text-ink"
-                : "border-white/25 bg-white/[0.05] text-paper hover:border-white/45 hover:bg-white/10"
+                : mode === "markdown"
+                  ? "border-line bg-white text-ink2 hover:border-ink/35 hover:bg-paper"
+                  : "border-white/25 bg-white/[0.05] text-paper hover:border-white/45 hover:bg-white/10"
             }`}
           >
             <Icon size={15} /> {label}
@@ -93,25 +103,37 @@ export default function Controls(props: ControlsProps) {
       </div>
 
       {mode === "markdown" ? (
-        <div className="rounded-2xl border border-white/15 bg-white/[0.05] p-4">
-          <p className="text-sm font-semibold text-paper">One Markdown file, page by page</p>
-          <p className="mt-2 text-[12px] leading-relaxed text-paper/70">
-            Keeps each PDF page in order with a heading. Text is extracted locally; scanned pages can use English OCR.
+        <div className="rounded-2xl border border-line bg-white p-5 shadow-sm">
+          <p className="text-base font-semibold text-ink">Keep the PDF’s page design</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink2/80">
+            Embed a crisp page preview in the Markdown, then keep the extracted text directly underneath. Pages stay in their original order.
           </p>
-          <label className="mt-4 flex cursor-pointer items-start gap-2.5 border-t border-white/15 pt-4 text-[12px] leading-relaxed text-paper/85">
+          <label className="mt-4 flex cursor-pointer items-start gap-3 border-t border-line pt-4 text-sm leading-relaxed text-ink2">
+            <input
+              type="checkbox"
+              checked={includePagePreviews}
+              disabled={disabled}
+              onChange={(event) => onIncludePagePreviews(event.target.checked)}
+              className="mt-1 size-4 shrink-0 accent-[#ff4a1c]"
+            />
+            <span>
+              Include original page previews <span className="mt-0.5 block text-xs text-stone">Recommended · makes the Markdown larger</span>
+            </span>
+          </label>
+          <label className="mt-4 flex cursor-pointer items-start gap-3 border-t border-line pt-4 text-sm leading-relaxed text-ink2">
             <input
               type="checkbox"
               checked={ocrScans}
               disabled={disabled}
               onChange={(event) => onOcrScans(event.target.checked)}
-              className="mt-0.5 accent-[#ff4a1c]"
+              className="mt-1 size-4 shrink-0 accent-[#ff4a1c]"
             />
             <span>
-              OCR scanned pages <span className="block text-paper/55">English only · OCR model downloads on first use</span>
+              OCR scanned pages <span className="mt-0.5 block text-xs text-stone">English only · model downloads on first use</span>
             </span>
           </label>
-          <p className="mt-3 text-[11px] leading-relaxed text-paper/55">
-            OCR is approximate. If a page mixes selectable text and embedded pictures, the text layer is preserved but picture text may not be captured.
+          <p className="mt-4 text-xs leading-relaxed text-ink2/75">
+            OCR can make mistakes. On mixed pages, text inside pictures may not be captured when selectable text is already present.
           </p>
         </div>
       ) : (

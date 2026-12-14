@@ -13,6 +13,7 @@ interface PageCardProps {
   index: number;
   selected: boolean;
   converting: boolean;
+  processingLabel?: string;
   result?: PageResult;
   getThumb: (page: number) => Promise<string>;
   onToggle: (page: number) => void;
@@ -23,6 +24,7 @@ export default function PageCard({
   index,
   selected,
   converting,
+  processingLabel = "PRESSING…",
   result,
   getThumb,
   onToggle,
@@ -104,7 +106,7 @@ export default function PageCard({
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-cream/80 backdrop-blur-[2px]">
             <Loader2 size={22} className="animate-spin text-accent" />
             <span className="font-mono text-[9px] tracking-[0.3em] text-ink2">
-              PRESSING…
+              {processingLabel}
             </span>
           </div>
         )}
